@@ -1,0 +1,19 @@
+# Replace <deployment-id> with the ID from `uvx runlayer deploy init` (or the connector's Manifest tab)
+id: <deployment-id>
+name: fdic-bankfind
+runtime: docker
+build:
+  dockerfile: Dockerfile
+  context: .
+  platform: arm
+service:
+  port: 8000
+  path: /mcp
+infrastructure:
+  cpu: 256
+  memory: 512
+  platform: arm
+env:
+  FDIC_TRANSPORT: streamable-http
+  FDIC_EXPORT_MODE: inline
+  FDIC_API_KEY: ${FDIC_API_KEY:-}
