@@ -24,6 +24,7 @@ from typing import Any, Literal, Optional
 
 import httpx
 from mcp.server.fastmcp import FastMCP
+from mcp.types import ToolAnnotations
 
 BASE_URL = os.environ.get("FDIC_BASE_URL", "https://api.fdic.gov/banks")
 API_KEY = os.environ.get("FDIC_API_KEY", "").strip()
@@ -86,6 +87,9 @@ sod         annual Summary of Deposits by branch: YEAR, DEPSUMBR
 summary     aggregate industry data by year/state: YEAR, STNAME, CB_SI
 """.strip()
 
+
+# Every tool only reads public FDIC data, so mark them read-only for clients and policy engines.
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
 
 mcp = FastMCP(
     "fdic",
@@ -229,7 +233,7 @@ async def _financials_for(certs: list[Any], repdte: str, fields: list[str]) -> d
 
 # --------------------------------------------------------------------------- tools
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def search_banks(
     states: Optional[list[str]] = None,
     min_assets_millions: Optional[float] = None,
@@ -281,7 +285,7 @@ async def search_banks(
             "filter_used": filt, "banks": rows}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_bank_profile(cert: int, quarters: int = 4) -> dict[str, Any]:
     """Account-research profile for one bank by FDIC CERT: institution details, last N quarters
     of key financials (assets, deposits, ROA/ROE, NIM, efficiency ratio, employees), HQ/branch
@@ -307,7 +311,7 @@ async def get_bank_profile(cert: int, quarters: int = 4) -> dict[str, Any]:
     return {"institution": summary, "financials_recent_quarters": fin, "structure_history": hist}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_financials(
     certs: list[int],
     quarters: int = 8,
@@ -328,7 +332,7 @@ async def get_financials(
     return {"financials_by_cert": out}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def compare_banks(certs: list[int], fields: Optional[list[str]] = None) -> dict[str, Any]:
     """Side-by-side latest-quarter comparison of up to 100 banks by CERT (size, profitability,
     efficiency, headcount). Good for prioritizing accounts."""
@@ -348,7 +352,7 @@ async def compare_banks(certs: list[int], fields: Optional[list[str]] = None) ->
     return {"report_date": repdte, "banks": banks, "no_data_for_certs": missing}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def build_target_list(
     states: Optional[list[str]] = None,
     min_assets_millions: Optional[float] = None,
@@ -463,7 +467,7 @@ async def build_target_list(
     }
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_branches(cert: int, state: Optional[str] = None, limit: int = 200) -> dict[str, Any]:
     """Branch/office locations for a bank (by CERT), optionally limited to one state."""
     filt = _and(f"CERT:{cert}", f"STALP:{state.upper()}" if state else None)
@@ -476,7 +480,7 @@ async def get_branches(cert: int, state: Optional[str] = None, limit: int = 200)
     return {"total_locations": _total(payload), "count_by_state": by_state, "locations": rows}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_structure_changes(
     cert: Optional[int] = None,
     states: Optional[list[str]] = None,
@@ -498,7 +502,7 @@ async def get_structure_changes(
     return {"total": _total(payload), "filter_used": filt, "events": _rows(payload)}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def get_failures(
     states: Optional[list[str]] = None,
     since_date: Optional[str] = None,
@@ -514,7 +518,7 @@ async def get_failures(
     return {"total": _total(payload), "failures": _rows(payload)}
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def query_fdic(
     endpoint: Endpoint,
     filters: Optional[str] = None,
@@ -547,7 +551,7 @@ async def query_fdic(
     return result
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ_ONLY)
 async def field_guide() -> str:
     """Cheat sheet of FDIC filter syntax, common field names, and code values."""
     return FIELD_GUIDE
